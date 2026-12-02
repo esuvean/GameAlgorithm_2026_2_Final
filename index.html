@@ -44,9 +44,9 @@
   var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   var config = {
-    dataUrl: "Build/KkeutbalWeb.data.unityweb",
-    frameworkUrl: "Build/KkeutbalWeb.framework.js.unityweb",
-    codeUrl: "Build/KkeutbalWeb.wasm.unityweb",
+    dataUrl: "Build/KkeutbalWeb.data.unityweb?v=2",
+    frameworkUrl: "Build/KkeutbalWeb.framework.js.unityweb?v=2",
+    codeUrl: "Build/KkeutbalWeb.wasm.unityweb?v=2",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "2024137020 이수빈",
     productName: "끗발",
@@ -87,7 +87,7 @@
   window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
 
   var script = document.createElement("script");
-  script.src = "Build/KkeutbalWeb.loader.js";
+  script.src = "Build/KkeutbalWeb.loader.js?v=2";
   script.onload = function () {
     createUnityInstance(canvas, config, function (progress) {
       document.getElementById("fill").style.width = (100 * progress) + "%";
