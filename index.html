@@ -44,9 +44,9 @@
   var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
   var config = {
-    dataUrl: "Build/KkeutbalWeb.data.unityweb?v=2",
-    frameworkUrl: "Build/KkeutbalWeb.framework.js.unityweb?v=2",
-    codeUrl: "Build/KkeutbalWeb.wasm.unityweb?v=2",
+    dataUrl: "Build/KkeutbalWeb.data.unityweb?v=3",
+    frameworkUrl: "Build/KkeutbalWeb.framework.js.unityweb?v=3",
+    codeUrl: "Build/KkeutbalWeb.wasm.unityweb?v=3",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "2024137020 이수빈",
     productName: "끗발",
@@ -81,13 +81,29 @@
     fullBtn.style.display = document.fullscreenElement ? "none" : (canFull ? "block" : "none");
   });
 
-  // 주소창이 움직일 때 화면 크기를 다시 맞춤
-  function fit() { window.scrollTo(0, 0); }
+  // 아이폰 사파리: 주소창·탭 막대를 뺀 "실제로 보이는 영역"에만 게임을 맞춤
+  var wrap = document.getElementById("wrap");
+  function fit() {
+    window.scrollTo(0, 0);
+    var vv = window.visualViewport;
+    if (!vv) return;
+    wrap.style.top = vv.offsetTop + "px";
+    wrap.style.left = vv.offsetLeft + "px";
+    wrap.style.right = "auto";
+    wrap.style.bottom = "auto";
+    wrap.style.width = vv.width + "px";
+    wrap.style.height = vv.height + "px";
+  }
   window.addEventListener("resize", fit);
-  window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+  window.addEventListener("orientationchange", function () { setTimeout(fit, 300); setTimeout(fit, 900); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  fit();
 
   var script = document.createElement("script");
-  script.src = "Build/KkeutbalWeb.loader.js?v=2";
+  script.src = "Build/KkeutbalWeb.loader.js?v=3";
   script.onload = function () {
     createUnityInstance(canvas, config, function (progress) {
       document.getElementById("fill").style.width = (100 * progress) + "%";
