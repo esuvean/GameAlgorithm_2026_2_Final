@@ -39,7 +39,8 @@ namespace Kkeutbal
             UIFactory.CreateImage("Logo", title, new Vector2(0, 230), new Vector2(1000, 420), ArtLibrary.UI("logo"), Color.white);
             UIFactory.CreateButton("Start", title, new Vector2(0, -100), new Vector2(400, 88), "도전 시작", UIFactory.Red, StartRun, 36);
             UIFactory.CreateButton("HowTo", title, new Vector2(0, -205), new Vector2(400, 70), "조작법 · 규칙", new Color32(60, 56, 80, 255), () => howToPanel.SetActive(true), 28);
-            UIFactory.CreateButton("Quit", title, new Vector2(0, -290), new Vector2(400, 70), "끝내기", new Color32(60, 56, 80, 255), QuitGame, 28);
+            UIButton quit = UIFactory.CreateButton("Quit", title, new Vector2(0, -290), new Vector2(400, 70), "끝내기", new Color32(60, 56, 80, 255), QuitGame, 28);
+            if (Application.platform == RuntimePlatform.WebGLPlayer) quit.SetActive(false);   // 웹에서는 끝내기가 필요 없음
             Text credit = UIFactory.CreateText("Credit", title, new Vector2(0, -490), new Vector2(1600, 40),
                 "게임 알고리즘 기말 모작 · 원작 Balatro · 그림·소리·코드 직접 제작", 20, new Color(1, 1, 1, 0.6f));
             UIFactory.AddShadow(credit);
@@ -58,7 +59,8 @@ namespace Kkeutbal
                 "<b>부적 기운</b>  같은 기운(청·적·황·흑) 부적 2개면 효과 1.5배, 3개면 배 ×2 추가. 봄·여름·가을·겨울 부적을 다 모으면 ×3!\n" +
                 "<b>훈수</b>  판마다 1번, 훈수꾼이 지금 손패에서 가장 점수가 높은 조합을 찾아 골라 줍니다.\n\n" +
                 "<b>단축키</b>  카드 클릭 / 숫자 1~8: 카드 고르기   ·   Enter: 내기   ·   Backspace: 버리기\n" +
-                "H: 훈수   ·   J: 족보표   ·   D: 덱 보기   ·   M: 소리   ·   Esc: 창 닫기",
+                "H: 훈수   ·   J: 족보표   ·   D: 덱 보기   ·   M: 소리   ·   Esc: 창 닫기\n" +
+                "<b>폰</b>  카드 톡: 고르기   ·   카드 꾹: 카드 설명   ·   부적 톡: 부적 설명",
                 24, UIFactory.Cream, TextAnchor.UpperLeft);
             UIFactory.CreateButton("Close", how, new Vector2(0, -370), new Vector2(300, 66), "알겠어요", UIFactory.Green, () => howToPanel.SetActive(false), 28);
             howToPanel.SetActive(false);

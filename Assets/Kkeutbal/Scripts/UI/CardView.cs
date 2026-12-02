@@ -10,7 +10,7 @@ namespace Kkeutbal
     /// 목표 위치(TargetPos)만 정해 주면 Update에서 부드럽게 따라갑니다.
     /// 클릭하면 선택, 마우스를 올리면 살짝 떠오릅니다.
     /// </summary>
-    public sealed class CardView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    public sealed class CardView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
         public static readonly Vector2 Size = new Vector2(150, 225);
 
@@ -27,6 +27,12 @@ namespace Kkeutbal
 
         public Action<CardView> Clicked;
         public Action<CardView, bool> HoverChanged;
+        public Action<CardView> LongPressed;        // 폰: 꾹 누르면 카드 설명
+
+        private const float LongPressTime = 0.45f;
+        private bool pressing;
+        private float pressStart;
+        private bool longPressFired;
 
         private Image face;
         private Image glow;
@@ -90,6 +96,12 @@ namespace Kkeutbal
 
         private void Update()
         {
+            if (pressing && !longPressFired && Time.unscaledTime - pressStart >= LongPressTime)
+            {
+                longPressFired = true;
+                LongPressed?.Invoke(this);
+            }
+
             float dt = Time.unscaledDeltaTime;
             float lift = (Selected ? 42f : 0f) + (Hovered && Interactable ? 14f : 0f);
             Vector2 target = TargetPos + new Vector2(0, lift);
@@ -117,8 +129,18 @@ namespace Kkeutbal
 
         public void OnPointerClick(PointerEventData eventData)
         {
+            if (longPressFired) return;     // 꾹 눌러서 설명을 본 경우에는 선택하지 않음
             if (Interactable) Clicked?.Invoke(this);
         }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            pressing = true;
+            longPressFired = false;
+            pressStart = Time.unscaledTime;
+        }
+
+        public void OnPointerUp(PointerEventData eventData) => pressing = false;
 
         public void OnPointerEnter(PointerEventData eventData)
         {

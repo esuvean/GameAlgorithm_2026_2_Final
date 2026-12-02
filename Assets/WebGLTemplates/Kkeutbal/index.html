@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#140f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>끗발 — 도깨비 노름판 화투 로그라이크</title>
+<style>
+  /* 화면 전체를 게임 캔버스로 채웁니다. 폰 주소창이 생기거나 사라져도 꽉 차도록 dvh 사용 */
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #140f22;
+               overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+  #unity-canvas { width: 100%; height: 100%; display: block; background: #140f22; outline: none; }
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+             gap: 18px; color: #f6e6c0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+             background: radial-gradient(circle at 70% 20%, #3a2a4a, transparent 55%), #140f22; }
+  #loading h1 { margin: 0; font-size: clamp(56px, 14vmin, 120px); line-height: 1; color: #f6e6c0;
+                text-shadow: 0 0 0 #000, 4px 4px 0 #a8241e, -2px -2px 0 #a8241e, 2px -2px 0 #a8241e, -2px 2px 0 #a8241e; }
+  #loading p { margin: 0; font-size: 15px; opacity: .85; }
+  #bar { width: min(320px, 70vw); height: 12px; border-radius: 6px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #fill { width: 0; height: 100%; background: linear-gradient(90deg, #d4462e, #e8b848); transition: width .2s; }
+  #full { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+          width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgba(0,0,0,.45); color: #fff;
+          font-size: 22px; display: none; cursor: pointer; }
+  #error { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: 80vw; padding: 16px;
+           border-radius: 12px; background: #a8241e; color: #fff; font: 15px/1.5 sans-serif; display: none; text-align: center; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading">
+    <h1>끗발</h1>
+    <div id="bar"><div id="fill"></div></div>
+    <p id="msg">도깨비 장터로 가는 중… (처음엔 10~30초 걸려요)</p>
+  </div>
+  <button id="full" type="button" aria-label="전체화면">⛶</button>
+  <div id="error"></div>
+</div>
+<script>
+  var canvas = document.getElementById("unity-canvas");
+  var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+  var config = {
+    dataUrl: "Build/{{{ DATA_FILENAME }}}",
+    frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+    codeUrl: "Build/{{{ CODE_FILENAME }}}",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "2024137020 이수빈",
+    productName: "끗발",
+    productVersion: "1.0",
+    // 폰에서는 너무 높은 해상도로 그리면 느려지므로 최대 2배까지만
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    showBanner: function (msg, type) { if (type === "error") showError(msg); }
+  };
+
+  function showError(msg) {
+    var e = document.getElementById("error");
+    e.textContent = "문제가 생겼어요: " + msg;
+    e.style.display = "block";
+  }
+
+  // 전체화면 버튼: 지원하는 브라우저(안드로이드 크롬 등)에서만 보여요. 아이폰은 이미 꽉 찬 화면이에요.
+  var fullBtn = document.getElementById("full");
+  var root = document.documentElement;
+  var canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  function goFull() {
+    var req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      var p = req.call(root);
+      if (p && p.then) p.then(function () {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {});
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  fullBtn.addEventListener("click", goFull);
+  document.addEventListener("fullscreenchange", function () {
+    fullBtn.style.display = document.fullscreenElement ? "none" : (canFull ? "block" : "none");
+  });
+
+  // 주소창이 움직일 때 화면 크기를 다시 맞춤
+  function fit() { window.scrollTo(0, 0); }
+  window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+
+  var script = document.createElement("script");
+  script.src = "Build/{{{ LOADER_FILENAME }}}";
+  script.onload = function () {
+    createUnityInstance(canvas, config, function (progress) {
+      document.getElementById("fill").style.width = (100 * progress) + "%";
+    }).then(function () {
+      document.getElementById("loading").style.display = "none";
+      if (canFull && isMobile) fullBtn.style.display = "block";
+    }).catch(function (message) {
+      showError(message);
+    });
+  };
+  script.onerror = function () { showError("게임 파일을 불러오지 못했어요. 새로고침해 주세요."); };
+  document.body.appendChild(script);
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Kkeutbal
 {
     /// <summary>부적 칸 1개. 비어 있으면 점선 칸, 부적이 있으면 부적 그림을 보여 줍니다.</summary>
-    public sealed class CharmSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public sealed class CharmSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         public static readonly Vector2 Size = new Vector2(118, 170);
 
@@ -14,6 +14,7 @@ namespace Kkeutbal
         public RectTransform Rect { get; private set; }
 
         public Action<CharmSlotView, bool> HoverChanged;
+        public Action<CharmSlotView> Clicked;       // 폰: 톡 누르면 부적 설명
 
         private Image frame;
         private Image art;
@@ -87,5 +88,6 @@ namespace Kkeutbal
 
         public void OnPointerEnter(PointerEventData eventData) => HoverChanged?.Invoke(this, true);
         public void OnPointerExit(PointerEventData eventData) => HoverChanged?.Invoke(this, false);
+        public void OnPointerClick(PointerEventData eventData) => Clicked?.Invoke(this);
     }
 }

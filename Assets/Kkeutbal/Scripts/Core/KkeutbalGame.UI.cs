@@ -47,6 +47,9 @@ namespace Kkeutbal
         private RectTransform tooltip;
         private Text tooltipTitle, tooltipBody;
         private object tooltipOwner;
+        private bool tooltipPinned;         // 폰: 손을 떼도 설명이 남아 있음
+        private float tooltipPinnedAt;
+        private GameObject rotateNotice;    // 폰을 세로로 들었을 때 안내
 
         private float toastTimer;
 
@@ -96,6 +99,7 @@ namespace Kkeutbal
             overlayLayer = UIFactory.Stretch("Overlays", root);
             BuildOverlayPanels();
             BuildTooltip();
+            BuildRotateNotice();
         }
 
         private void EnsureEventSystem()
@@ -200,6 +204,7 @@ namespace Kkeutbal
                 Vector2 pos = new Vector2(150 + (i - 2) * 150, CharmBarY);
                 charmSlots[i] = CharmSlotView.Create(gameLayer, pos);
                 charmSlots[i].HoverChanged = OnCharmHover;
+                charmSlots[i].Clicked = OnCharmTapped;
 
                 int index = i;
                 sellButtons[i] = UIFactory.CreateButton("Sell", gameLayer, new Vector2(pos.x, CharmBarY - 112), new Vector2(116, 40), "팔기", new Color32(150, 110, 40, 255), () => OnSellClicked(index), 19);
@@ -238,6 +243,31 @@ namespace Kkeutbal
             tooltipTitle = UIFactory.CreateText("Title", tooltip, new Vector2(0, 62), new Vector2(350, 40), "", 26, UIFactory.Gold, TextAnchor.MiddleLeft, true);
             tooltipBody = UIFactory.CreateText("Body", tooltip, new Vector2(0, -22), new Vector2(350, 120), "", 20, UIFactory.Cream, TextAnchor.UpperLeft);
             tooltip.gameObject.SetActive(false);
+        }
+
+        private void BuildRotateNotice()
+        {
+            RectTransform layer = UIFactory.Stretch("RotateNotice", root);
+            Image dim = layer.gameObject.AddComponent<Image>();
+            dim.color = new Color(0.04f, 0.03f, 0.08f, 0.96f);
+            dim.raycastTarget = true;
+            UIFactory.CreateImage("Card", layer, new Vector2(0, 120), new Vector2(200, 300), ArtLibrary.CardBack, Color.white).rectTransform.localRotation = Quaternion.Euler(0, 0, -90);
+            Text t = UIFactory.CreateText("Text", layer, new Vector2(0, -160), new Vector2(1600, 200),
+                "폰을 가로로 돌려 주세요\n<size=36>끗발은 가로 화면에서 즐기는 게임이에요</size>", 64, UIFactory.Gold, TextAnchor.MiddleCenter, true);
+            UIFactory.AddOutline(t, Color.black, 3f);
+            rotateNotice = layer.gameObject;
+            rotateNotice.SetActive(false);
+        }
+
+        private void UpdateRotateNotice()
+        {
+            if (rotateNotice == null) return;
+            bool portrait = Screen.height > Screen.width * 1.05f;
+            if (rotateNotice.activeSelf != portrait)
+            {
+                rotateNotice.SetActive(portrait);
+                rotateNotice.transform.SetAsLastSibling();
+            }
         }
 
         // ------------------------------------------------------------------ 갱신
@@ -321,6 +351,7 @@ namespace Kkeutbal
 
         private void ShowTooltip(object owner, string title, string body)
         {
+            tooltipPinned = false;
             tooltipOwner = owner;
             tooltipTitle.text = title;
             tooltipBody.text = body;
@@ -329,17 +360,40 @@ namespace Kkeutbal
             UpdateTooltipPosition();
         }
 
+        /// <summary>폰용: 정해진 자리에 설명을 띄우고, 화면 어디든 다시 누를 때까지 유지합니다.</summary>
+        private void ShowPinnedTooltip(object owner, string title, string body, Vector2 pos)
+        {
+            ShowTooltip(owner, title, body);
+            tooltipPinned = true;
+            tooltipPinnedAt = Time.unscaledTime;
+            pos.x = Mathf.Clamp(pos.x, -960 + 200, 960 - 200);
+            pos.y = Mathf.Clamp(pos.y, -540 + 100, 540 - 100);
+            tooltip.anchoredPosition = pos;
+        }
+
+        private void UpdatePinnedTooltip()
+        {
+            if (!tooltipPinned || Pointer.current == null) return;
+            if (Pointer.current.press.wasPressedThisFrame && Time.unscaledTime - tooltipPinnedAt > 0.25f)
+            {
+                tooltipPinned = false;
+                HideTooltip();
+            }
+        }
+
         private void HideTooltip(object owner = null)
         {
+            if (owner != null && tooltipPinned) return;     // 손을 뗄 때 생기는 '나가기' 신호는 무시
             if (owner != null && owner != tooltipOwner) return;
+            tooltipPinned = false;
             tooltipOwner = null;
             if (tooltip != null) tooltip.gameObject.SetActive(false);
         }
 
         private void UpdateTooltipPosition()
         {
-            if (tooltip == null || !tooltip.gameObject.activeSelf || Mouse.current == null) return;
-            Vector2 screen = Mouse.current.position.ReadValue();
+            if (tooltip == null || !tooltip.gameObject.activeSelf || tooltipPinned || Pointer.current == null) return;
+            Vector2 screen = Pointer.current.position.ReadValue();
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out Vector2 local)) return;
 
             Vector2 pos = local + new Vector2(210, -40);
@@ -350,37 +404,64 @@ namespace Kkeutbal
 
         private void OnCharmHover(CharmSlotView slot, bool enter)
         {
+            if (tooltipPinned) return;
             if (!enter || slot.Charm == null)
             {
                 HideTooltip(slot);
                 return;
             }
 
-            CharmData c = slot.Charm;
+            ShowTooltip(slot, slot.Charm.Name, CharmBody(slot.Charm));
+        }
+
+        /// <summary>폰: 부적을 톡 누르면 부적 아래에 설명이 뜹니다.</summary>
+        private void OnCharmTapped(CharmSlotView slot)
+        {
+            if (slot.Charm == null || run == null) return;
+            ShowPinnedTooltip(slot, slot.Charm.Name, CharmBody(slot.Charm), slot.Rect.anchoredPosition + new Vector2(0, -200));
+        }
+
+        private string CharmBody(CharmData c)
+        {
             string body = $"{c.Description}\n<color=#C9A66B>{CharmData.TagName(c.Tag)} · {c.RarityName} · 팔면 {ShopManager.SellPrice(c)}엽전</color>";
             if (c == run.SealedCharm) body += "\n<color=#FF7766>대장 도깨비가 봉인 중!</color>";
-            ShowTooltip(slot, c.Name, body);
+            return body;
         }
 
         private void OnCardHover(CardView view, bool enter)
         {
+            if (tooltipPinned) return;
             if (!enter)
             {
                 HideTooltip(view);
                 return;
             }
 
+            CardInfo(view, out string title, out string body);
+            ShowTooltip(view, title, body);
+        }
+
+        /// <summary>폰: 카드를 꾹 누르면 카드 위에 설명이 뜹니다.</summary>
+        private void OnCardLongPressed(CardView view)
+        {
+            CardInfo(view, out string title, out string body);
+            ShowPinnedTooltip(view, title, body, view.TargetPos + new Vector2(0, 240));
+        }
+
+        private static void CardInfo(CardView view, out string title, out string body)
+        {
             if (view.FaceDown)
             {
-                ShowTooltip(view, "뒤집힌 카드", "대장 도깨비가 뒤집어 놓았어요.\n내면 무슨 카드인지 보여요.");
+                title = "뒤집힌 카드";
+                body = "대장 도깨비가 뒤집어 놓았어요.\n내면 무슨 카드인지 보여요.";
                 return;
             }
 
             HwatuCard c = view.Card;
-            string body = $"카드 끗 {c.Kkeut}   ·   {SeasonName(c.Season)}";
+            title = c.DisplayName;
+            body = $"카드 끗 {c.Kkeut}   ·   {SeasonName(c.Season)}";
             if (c.GildBonus > 0) body += $"\n금박 +{c.GildBonus}끗";
             if (c.Painted) body += $"\n덧칠로 {HwatuCard.TypeShortName(c.Type)}이(가) 됨";
-            ShowTooltip(view, c.DisplayName, body);
         }
 
         private static string SeasonName(Season season)

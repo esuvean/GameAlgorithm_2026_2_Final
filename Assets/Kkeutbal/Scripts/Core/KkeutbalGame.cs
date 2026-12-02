@@ -60,7 +60,9 @@ namespace Kkeutbal
         private void Update()
         {
             UpdateToast();
+            UpdatePinnedTooltip();
             UpdateTooltipPosition();
+            UpdateRotateNotice();
             HandleKeyboard();
         }
 
@@ -198,6 +200,7 @@ namespace Kkeutbal
                 view.TargetRot = -30f;
                 view.Clicked = OnCardClicked;
                 view.HoverChanged = OnCardHover;
+                view.LongPressed = OnCardLongPressed;
                 hand.Add(view);
                 SortHand();
                 LayoutHand();
